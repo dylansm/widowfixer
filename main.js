@@ -1,151 +1,99 @@
 class WidowFixer {
   constructor() {
-    if (window.NodeList && !NodeList.prototype.forEach) {
-      NodeList.prototype.forEach = Array.prototype.forEach;
-    }
+    // A last line holding this many words or fewer is a widow.
     this.wordThreshold = 1;
+    // Limits and step of the px offset applied to the element's own word-spacing.
+    this.minSpacing = -1;
     this.maxSpacing = 8;
-    // this.elements = [...document.querySelectorAll('.wf')];
-    this.elements = [].slice.call(document.querySelectorAll('.wf'));
-    this.addRequiredCSS();
-    this.txtNodes = {};
-    this.inspectElements();
-    this.initResizeListener();
-  }
+    this.step = 0.25;
 
-  addRequiredCSS() {
-    this.elements.forEach((el) => {
-      const wfEl = el;
-      wfEl.style.whiteSpace = 'pre-line';
-    });
-  }
+    const elements = [...document.querySelectorAll('.wf')];
+    this.pending = new Set();
+    elements.forEach((el) => this.fix(el));
 
-  inspectElements() {
-    this.elements.forEach((wfEl, i) => {
-      this.txtNodes[i] = { nodes: [] };
-      this.downwardTraverseChildren(wfEl, i);
-      this.checkAndAdjust(i, true);
-    });
-  }
-
-  checkAndAdjust(i, shouldReset = false) {
-    let curSpacing = 0;
-    if (shouldReset) {
-      this.elements[i].style.wordSpacing = '0px';
-    } else {
-      curSpacing = parseInt(window.getComputedStyle(this.elements[i]).wordSpacing, 10);
-    }
-    this.checkForWidows(i, this.txtNodes[i].nodes.length - 1);
-    if (this.txtNodes[i].hasWidow && curSpacing < this.maxSpacing) {
-      WidowFixer.increaseWordSpacing(this.elements[i], curSpacing);
-      this.checkAndAdjust(i);
-    } else if (this.txtNodes[i].hasWidow) {
-      this.elements[i].style.wordSpacing = '0px';
+    const observer = new ResizeObserver((entries) => entries.forEach((e) => this.schedule(e.target)));
+    elements.forEach((el) => observer.observe(el));
+    // A late web font changes word widths without resizing the element.
+    if (document.fonts) {
+      document.fonts.ready.then(() => elements.forEach((el) => this.schedule(el)));
     }
   }
 
-  downwardTraverseChildren(el, i) {
-    el.childNodes.forEach((child) => {
-      if (child.nodeType === 1) {
-        this.downwardTraverseChildren(child, i);
-      } else {
-        this.txtNodes[i].nodes.push(child);
-      }
-    });
+  // Debounced: fix() reflows the element once per spacing it tries.
+  schedule(el) {
+    this.pending.add(el);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.pending.forEach((p) => this.fix(p));
+      this.pending.clear();
+    }, 100);
   }
 
-  checkForWidows(wfIndex, txtNodeIndex) {
-    const textNode = this.txtNodes[wfIndex].nodes[txtNodeIndex];
-    const spaces = WidowFixer.getNumSpaces(textNode);
-    if (spaces) {
-      const spaceIndices = WidowFixer.getIndicesOfAllSpaces(textNode);
-      this.getHeightToSpace(textNode, wfIndex, spaceIndices);
-    } else if (txtNodeIndex > 0) {
-      this.checkForWidows(wfIndex, txtNodeIndex - 1);
-    }
-  }
+  // Applies the smallest word-spacing offset that removes the widow, or none if nothing in range does.
+  fix(el) {
+    const { style } = el;
+    style.wordSpacing = '';
+    const words = WidowFixer.lastWords(el, this.wordThreshold + 1);
+    if (!WidowFixer.hasWidow(words)) return;
 
-  getHeightToSpace(textNode, wfIndex, spaceIndices, isLeadingText = false) {
-    const start = spaceIndices[spaceIndices.length - 1];
-    const end = textNode.nodeValue.length;
-    const range = document.createRange();
-    range.selectNodeContents(textNode);
-    if (isLeadingText) {
-      range.setStart(textNode, 0);
-    } else {
-      range.setStart(textNode, start);
-    }
-    range.setEnd(textNode, end);
-    const { height } = range.getBoundingClientRect();
-    if (isLeadingText) {
-      this.txtNodes[wfIndex].hasWidow = this.txtNodes[wfIndex].prevHeight === height ? 0 : 1;
-      return;
-    }
-
-    if (this.txtNodes[wfIndex].prevHeight === undefined) {
-      this.txtNodes[wfIndex].prevHeight = height;
-    }
-
-    if (spaceIndices.length > 1) {
-      if (this.txtNodes[wfIndex].prevHeight === height) {
-        const newSpaceIndices = spaceIndices.slice(0, -1);
-        this.getHeightToSpace(textNode, wfIndex, newSpaceIndices);
-      } else {
-        const lastWordsLength = range.toString().split(' ').filter(Boolean).slice(1).length;
-        this.txtNodes[wfIndex].hasWidow = lastWordsLength > this.wordThreshold ? 0 : 1;
-      }
-    } else if (spaceIndices[0] > 0) {
-      this.getHeightToSpace(textNode, wfIndex, spaceIndices, true);
-    }
-  }
-
-  initResizeListener() {
-    window.addEventListener('resize', WidowFixer.debounce(() => {
-      let i = this.elements.length;
-      while (i--) {
-        this.checkAndAdjust(i, true);
-      }
-    }, 100));
-  }
-
-  static increaseWordSpacing(el, curSpacing) {
-    const newSpacing = curSpacing + 1;
-    const wfEl = el;
-    wfEl.style.wordSpacing = `${newSpacing}px`;
-  }
-
-  static getIndicesOfAllSpaces(textNode) {
-    const spaceIndices = [];
-    for (let i = 0, len = textNode.nodeValue.length; i < len; i++) {
-      if (textNode.nodeValue[i] === ' ') {
-        spaceIndices.push(i);
-      }
-    }
-    return spaceIndices;
-  }
-
-  static getNodeRangeHeight(textNode) {
-    const nodeRange = document.createRange();
-    nodeRange.selectNode(textNode);
-    const { height } = nodeRange.getBoundingClientRect();
-    return height;
-  }
-
-  static getNumSpaces(textNode) {
-    const spaceMatches = textNode.textContent.match(/(\s)/g);
-    if (spaceMatches) {
-      return spaceMatches.length;
-    }
-    return 0;
-  }
-
-  static debounce(fn, time) {
-    let timeout;
-    return (...args) => {
-      const functionCall = () => fn.apply(this, args);
-      clearTimeout(timeout);
-      timeout = setTimeout(functionCall, time);
+    const base = parseFloat(window.getComputedStyle(el).wordSpacing) || 0;
+    const fixedBy = (offset) => {
+      if (offset < this.minSpacing || offset > this.maxSpacing) return false;
+      style.wordSpacing = `${base + offset}px`;
+      return !WidowFixer.hasWidow(words);
     };
+    const limit = Math.max(this.maxSpacing, -this.minSpacing);
+    for (let i = 1; i * this.step <= limit; i++) {
+      // Loosening first: at equal size it reads better than tightening.
+      if (fixedBy(i * this.step) || fixedBy(-i * this.step)) return;
+    }
+    style.wordSpacing = '';
+  }
+
+  // Ranges for the last `count` words, or none if the text is shorter than that.
+  // A word runs to the next whitespace, even across inline elements: "end.<sup>1</sup>" is one word.
+  static lastWords(el, count) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const words = [];
+    let midWord = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.nodeValue;
+      const re = /\S+/g;
+      for (let m = re.exec(text); m; m = re.exec(text)) {
+        const end = m.index + m[0].length;
+        if (midWord && m.index === 0) {
+          Object.assign(words[words.length - 1], { endNode: node, end });
+        } else {
+          words.push({ node, start: m.index, endNode: node, end });
+        }
+      }
+      midWord = /\S$/.test(text);
+    }
+    if (words.length < count) return [];
+    return words.slice(-count).map((w) => {
+      const range = document.createRange();
+      range.setStart(w.node, w.start);
+      range.setEnd(w.endNode, w.end);
+      return range;
+    });
+  }
+
+  // True when the first and last of `words` end on different lines.
+  static hasWidow(words) {
+    if (!words.length) return false;
+    const endRect = (range) => {
+      const rects = range.getClientRects();
+      return rects[rects.length - 1];
+    };
+    const a = endRect(words[0]);
+    const b = endRect(words[words.length - 1]);
+    if (!a || !b) return false; // not rendered, e.g. display: none
+    // Same line if either rect's vertical middle falls inside the other: tolerates sup/sub offsets.
+    const holdsMiddle = (outer, inner) => {
+      const middle = (inner.top + inner.bottom) / 2;
+      return middle > outer.top && middle < outer.bottom;
+    };
+    return !(holdsMiddle(a, b) || holdsMiddle(b, a));
   }
 }
 

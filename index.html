@@ -15,6 +15,7 @@
 
     .content {
       display: flex;
+      margin-bottom: 1em;
     }
 
     .content > div {
@@ -56,6 +57,15 @@
     <div><span>Ipsum dolorem</span> minima <span class="foo">dolor</span> at facere. Ab enim quo enim dolor quaerat facilis, possimus. Non quisquam odit iste quam molestias Eius ut similique alias iusto ex. Eveniet id consequuntur perspiciatis!<sup>1</sup></div>
     <div class="lg">Lorem consectetur<sub>1</sub> nihil consequuntur doloremque suscipit labore Saepe cupiditate laborum illum soluta expedita Nesciunt dignissimos quos inventore tempora rerum excepturi? Officiis quidem vel accusamus corrupti libero Ab dicta <span class="dummy">repellendus repellendus.</span></div>
   </div>
+  <div class="content">
+    <div>Ends with inline markup then a short word: tempora rerum excepturi officiis quidem vel accusamus corrupti libero ab dicta beatae distinctio <strong>suscipit</strong> vero.</div>
+    <div>Ends with a link then punctuation: neque earum soluta quibusdam accusamus explicabo harum vitae itaque explicabo inventore veritatis <a href="#">possimus</a>.</div>
+    <div>
+      Source that is indented
+      and wrapped by hand: enim quo enim dolor quaerat facilis, possimus non quisquam
+      odit iste quam molestias eius ut similique alias iusto.
+    </div>
+  </div>
   <div>
     <p>Widowfixer applied:</p>
   </div>
@@ -63,6 +73,15 @@
     <div class="wf sm">Elit <strong>quo minima</strong> et vel <span>sed?</span> Cum neque officiis illo eligendi dicta? Veritatis dicta beatae distinctio suscipit vero possimus Neque earum soluta quibusdam accusamus explicabo Harum vitae itaque explicabo inventore</div>
     <div class="wf"><span>Ipsum dolorem</span> minima <span class="foo">dolor</span> at facere. Ab enim quo enim dolor quaerat facilis, possimus. Non quisquam odit iste quam molestias Eius ut similique alias iusto ex. Eveniet id consequuntur perspiciatis!<sup>1</sup></div>
     <div class="wf lg">Lorem consectetur<sub>1</sub> nihil consequuntur doloremque suscipit labore Saepe cupiditate laborum illum soluta expedita Nesciunt dignissimos quos inventore tempora rerum excepturi? Officiis quidem vel accusamus corrupti libero Ab dicta <span class="dummy">repellendus repellendus.</span></div>
+  </div>
+  <div class="content">
+    <div class="wf">Ends with inline markup then a short word: tempora rerum excepturi officiis quidem vel accusamus corrupti libero ab dicta beatae distinctio <strong>suscipit</strong> vero.</div>
+    <div class="wf">Ends with a link then punctuation: neque earum soluta quibusdam accusamus explicabo harum vitae itaque explicabo inventore veritatis <a href="#">possimus</a>.</div>
+    <div class="wf">
+      Source that is indented
+      and wrapped by hand: enim quo enim dolor quaerat facilis, possimus non quisquam
+      odit iste quam molestias eius ut similique alias iusto.
+    </div>
   </div>
 </body>
 </html>
